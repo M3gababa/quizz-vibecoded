@@ -9,7 +9,6 @@ const name = ref('')
 const joinError = ref('')
 const storedId = ref(getStoredPlayer()?.id ?? null)
 const questions = ref([])
-const lastResult = ref(null) // { correct: boolean } for the question just answered
 
 onMounted(async () => {
   questions.value = await loadQuestions()
@@ -26,6 +25,8 @@ const hasAnswered = computed(
   () => player.value && player.value.last_answered_index === gameState.current_index,
 )
 
+const selectedIndex = computed(() => player.value?.last_answer_choice ?? -1)
+
 const sortedPlayers = computed(() => [...players.value].sort((a, b) => b.score - a.score))
 
 async function handleJoin() {
@@ -41,89 +42,81 @@ async function handleJoin() {
 
 async function handleAnswer(answerIndex) {
   if (!player.value || hasAnswered.value) return
-  const correct = await submitAnswer(
+  await submitAnswer(
     player.value,
     gameState.current_index,
     answerIndex,
     currentQuestion.value.correctIndex,
   )
-  lastResult.value = { correct }
+}
+
+function answerClass(i) {
+  if (!hasAnswered.value) return ''
+  if (i === currentQuestion.value.correctIndex) return 'correct'
+  if (i === selectedIndex.value) return 'wrong'
+  return ''
 }
 </script>
 
 <template>
-  <div class="page">
-    <h1>Quiz</h1>
+  <div class="app-shell">
+    <img src="/images/logo.png" alt="Quiz logo" class="logo" />
+    <h1 class="app-title">Quiz Time!</h1>
 
     <!-- Not joined yet -->
-    <div v-if="!player">
+    <div v-if="!player" class="card">
       <p v-if="gameState.status === 'finished'">
         This game has finished. Ask the admin to reset before joining.
       </p>
       <form v-else @submit.prevent="handleJoin">
-        <input v-model="name" placeholder="Your name" maxlength="30" />
-        <button type="submit">Join</button>
+        <input v-model="name" type="text" placeholder="Your name" maxlength="30" />
+        <button type="submit" class="btn btn-primary">Join the game</button>
       </form>
       <p v-if="joinError" class="error">{{ joinError }}</p>
     </div>
 
     <!-- Joined, waiting in lobby -->
-    <div v-else-if="gameState.status === 'lobby'">
-      <p>Waiting for the admin to start the game...</p>
+    <div v-else-if="gameState.status === 'lobby'" class="card">
+      <p>Waiting for the host to start the game...</p>
       <h3>Players ({{ players.length }}/10)</h3>
-      <ul>
+      <ul class="player-list">
         <li v-for="p in players" :key="p.id">{{ p.name }}</li>
       </ul>
     </div>
 
     <!-- Active question -->
-    <div v-else-if="gameState.status === 'active' && currentQuestion">
+    <div v-else-if="gameState.status === 'active' && currentQuestion" class="card">
       <p>Question {{ gameState.current_index + 1 }} / {{ questions.length }}</p>
+      <h2>{{ currentQuestion.question }}</h2>
 
-      <div v-if="!hasAnswered">
-        <h2>{{ currentQuestion.question }}</h2>
-        <button
-          v-for="(answer, i) in currentQuestion.answers"
-          :key="i"
-          @click="handleAnswer(i)"
-        >
-          {{ answer }}
-        </button>
-      </div>
+      <button
+        v-for="(answer, i) in currentQuestion.answers"
+        :key="i"
+        class="btn btn-answer"
+        :class="answerClass(i)"
+        :disabled="hasAnswered"
+        @click="handleAnswer(i)"
+      >
+        {{ answer }}
+      </button>
 
-      <div v-else>
-        <p v-if="lastResult?.correct">Correct!</p>
-        <p v-else>Not quite. Correct answer: {{ currentQuestion.answers[currentQuestion.correctIndex] }}</p>
+      <div v-if="hasAnswered">
+        <p v-if="selectedIndex === currentQuestion.correctIndex">Correct! 🎉</p>
+        <p v-else>Not quite this time.</p>
         <p>Your score: {{ player.score }}</p>
         <p>Waiting for the next question...</p>
       </div>
     </div>
 
     <!-- Finished -->
-    <div v-else-if="gameState.status === 'finished'">
-      <h2>Final scores</h2>
-      <ol>
-        <li v-for="p in sortedPlayers" :key="p.id">{{ p.name }} — {{ p.score }}</li>
+    <div v-else-if="gameState.status === 'finished'" class="card">
+      <h2>Final scores 🏆</h2>
+      <ol class="leaderboard">
+        <li v-for="p in sortedPlayers" :key="p.id">
+          <span>{{ p.name }}</span>
+          <span>{{ p.score }}</span>
+        </li>
       </ol>
     </div>
   </div>
 </template>
-
-<style scoped>
-.page {
-  max-width: 480px;
-  margin: 2rem auto;
-  font-family: sans-serif;
-  text-align: center;
-}
-button {
-  display: block;
-  width: 100%;
-  margin: 0.5rem 0;
-  padding: 0.75rem;
-  font-size: 1rem;
-}
-.error {
-  color: red;
-}
-</style>

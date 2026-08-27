@@ -86,9 +86,26 @@ async function submitAnswer(player, currentIndex, answerIndex, correctIndex) {
   const isCorrect = answerIndex === correctIndex
   const newScore = current.score + (isCorrect ? 1 : 0)
 
+  // Optimistic local update so the player sees feedback instantly; the
+  // realtime echo will arrive shortly after and confirm the same values.
+  players.value = players.value.map((p) =>
+    p.id === player.id
+      ? {
+          ...p,
+          score: newScore,
+          last_answered_index: currentIndex,
+          last_answer_choice: answerIndex,
+        }
+      : p,
+  )
+
   await supabase
     .from('players')
-    .update({ score: newScore, last_answered_index: currentIndex })
+    .update({
+      score: newScore,
+      last_answered_index: currentIndex,
+      last_answer_choice: answerIndex,
+    })
     .eq('id', player.id)
 
   return isCorrect

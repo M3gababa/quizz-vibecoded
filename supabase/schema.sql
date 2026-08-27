@@ -19,8 +19,12 @@ create table if not exists players (
   name text not null,
   score int not null default 0,
   last_answered_index int not null default -1,
+  last_answer_choice int not null default -1, -- which answer index the player picked
   created_at timestamptz not null default now()
 );
+
+-- Migration for a table created before last_answer_choice existed.
+alter table players add column if not exists last_answer_choice int not null default -1;
 
 -- No auth in this app: disable RLS so the anon key can read/write freely.
 alter table game_state disable row level security;
