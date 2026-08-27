@@ -22,7 +22,7 @@ Open `/` to join as a player, and `/admin` to control the game.
 
 ## 3. Questions
 
-Edit `public/questions.csv`. Semicolon-separated, columns: `question;answer1;answer2;answer3;answer4;response`, where `response` is the 1-4 index of the correct answer.
+Edit `public/questions.csv`. Semicolon-separated, columns: `question;answer1;answer2;answer3;answer4;response;details`, where `response` is the 1-4 index of the correct answer and `details` is optional context shown only to the admin (next to the "Answer" reveal on `/admin`), never to players.
 
 ## 4. Deploy to Vercel
 

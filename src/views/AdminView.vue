@@ -72,9 +72,14 @@ async function handleReset() {
         <button class="btn btn-primary" @click="showAnswer = !showAnswer">
           {{ showAnswer ? 'Hide Answer' : 'Answer' }}
         </button>
-        <p v-if="showAnswer" class="revealed-answer">
-          {{ currentQuestion.answers[currentQuestion.correctIndex] }}
-        </p>
+        <div v-if="showAnswer">
+          <p class="revealed-answer">
+            {{ currentQuestion.answers[currentQuestion.correctIndex] }}
+          </p>
+          <p v-if="currentQuestion.details" class="revealed-details">
+            {{ currentQuestion.details }}
+          </p>
+        </div>
 
         <p>Answered: {{ answeredCount }} / {{ players.length }}</p>
       </div>
@@ -132,6 +137,14 @@ async function handleReset() {
 .revealed-answer {
   font-weight: 700;
   color: var(--color-success);
+  margin-bottom: 0.25rem;
+}
+
+.revealed-details {
+  font-size: 0.9rem;
+  color: var(--color-text);
+  opacity: 0.8;
+  font-style: italic;
 }
 
 table {

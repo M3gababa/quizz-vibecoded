@@ -19,6 +19,7 @@ export async function loadQuestions() {
       question: row.question,
       answers: [row.answer1, row.answer2, row.answer3, row.answer4],
       correctIndex: Number(row.response) - 1,
+      details: row.details?.trim() ?? '',
     }))
     .filter(
       (q) =>
