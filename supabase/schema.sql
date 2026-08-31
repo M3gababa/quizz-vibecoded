@@ -26,9 +26,30 @@ create table if not exists players (
 -- Migration for a table created before last_answer_choice existed.
 alter table players add column if not exists last_answer_choice int not null default -1;
 
--- No auth in this app: disable RLS so the anon key can read/write freely.
-alter table game_state disable row level security;
-alter table players disable row level security;
+-- No auth at the DB layer: RLS is enabled, but the policies below mirror
+-- exactly what the app already does with the anon key (this is a hygiene
+-- baseline, not a security boundary — anon can still read/write everything
+-- these policies allow).
+alter table game_state enable row level security;
+alter table players enable row level security;
+
+drop policy if exists "game_state_select_all" on game_state;
+create policy "game_state_select_all" on game_state for select using (true);
+
+drop policy if exists "game_state_update_all" on game_state;
+create policy "game_state_update_all" on game_state for update using (true) with check (true);
+
+drop policy if exists "players_select_all" on players;
+create policy "players_select_all" on players for select using (true);
+
+drop policy if exists "players_insert_all" on players;
+create policy "players_insert_all" on players for insert with check (true);
+
+drop policy if exists "players_update_all" on players;
+create policy "players_update_all" on players for update using (true) with check (true);
+
+drop policy if exists "players_delete_all" on players;
+create policy "players_delete_all" on players for delete using (true);
 
 -- Enable realtime updates for both tables.
 alter publication supabase_realtime add table game_state;
