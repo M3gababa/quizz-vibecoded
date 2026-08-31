@@ -1,20 +1,72 @@
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watchEffect } from 'vue'
+import { useAuth0 } from '@auth0/auth0-vue'
 import { useGame } from '../composables/useGame.js'
 import { loadQuestions } from '../questions.js'
 
-const { gameState, players, join, submitAnswer, getStoredPlayer } = useGame()
+const { gameState, players, join, submitAnswer, getStoredPlayer, clearStoredPlayer } = useGame()
+const { loginWithRedirect, logout, isAuthenticated, isLoading, user, idTokenClaims, getAccessTokenSilently } =
+  useAuth0()
 
 const name = ref('')
 const joinError = ref('')
 const storedId = ref(getStoredPlayer()?.id ?? null)
 const questions = ref([])
+const autoJoining = ref(false)
 
 onMounted(async () => {
   questions.value = await loadQuestions()
 })
 
 const player = computed(() => players.value.find((p) => p.id === storedId.value) ?? null)
+
+watchEffect(async () => {
+  if (isLoading.value || !isAuthenticated.value || storedId.value || autoJoining.value) return
+  if (gameState.status === 'finished') return
+  autoJoining.value = true
+  try {
+    const p = await join(user.value.name)
+    storedId.value = p.id
+  } catch (e) {
+    joinError.value = e.message
+  } finally {
+    autoJoining.value = false
+  }
+})
+
+async function handleLogout() {
+  clearStoredPlayer()
+  storedId.value = null
+  await logout({ logoutParams: { returnTo: window.location.origin } })
+}
+
+function decodeJwt(token) {
+  try {
+    return JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')))
+  } catch {
+    return null
+  }
+}
+
+async function handleDebug() {
+  let accessToken = null
+  try {
+    accessToken = await getAccessTokenSilently()
+  } catch (e) {
+    accessToken = `error: ${e.message}`
+  }
+
+  alert(
+    JSON.stringify(
+      {
+        idToken: idTokenClaims.value,
+        accessToken: decodeJwt(accessToken) ?? accessToken,
+      },
+      null,
+      2,
+    ),
+  )
+}
 
 const currentQuestion = computed(() => {
   const idx = gameState.question_order?.[gameState.current_index]
@@ -68,10 +120,19 @@ function answerClass(i) {
       <p v-if="gameState.status === 'finished'">
         This game has finished. Ask the admin to reset before joining.
       </p>
-      <form v-else @submit.prevent="handleJoin">
-        <input v-model="name" type="text" placeholder="Your name" maxlength="30" />
-        <button type="submit" class="btn btn-primary">Join the game</button>
-      </form>
+      <template v-else-if="isLoading || autoJoining || storedId">
+        <p>Signing you in...</p>
+      </template>
+      <template v-else>
+        <button class="btn btn-primary" @click="loginWithRedirect()">
+          Login to join the game
+        </button>
+        <p class="join-divider">or</p>
+        <form @submit.prevent="handleJoin">
+          <input v-model="name" type="text" placeholder="Your name" maxlength="30" />
+          <button type="submit" class="btn btn-secondary">Join as guest</button>
+        </form>
+      </template>
       <p v-if="joinError" class="error">{{ joinError }}</p>
     </div>
 
@@ -117,6 +178,11 @@ function answerClass(i) {
           <span>{{ p.score }}</span>
         </li>
       </ol>
+    </div>
+
+    <div v-if="player && isAuthenticated" class="account-actions">
+      <button class="btn-logout" @click="handleDebug">Debug</button>
+      <button class="btn-logout" @click="handleLogout">Logout</button>
     </div>
   </div>
 </template>

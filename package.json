@@ -9,6 +9,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@auth0/auth0-vue": "^2.9.0",
     "@supabase/supabase-js": "^2.45.4",
     "papaparse": "^5.4.1",
     "vue": "^3.4.29",

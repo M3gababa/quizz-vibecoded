@@ -115,6 +115,37 @@ h3 {
   color: #fff;
 }
 
+.btn-secondary {
+  background: #fff;
+  color: var(--color-text);
+  border: 2px solid #e6dcf5;
+}
+
+.join-divider {
+  margin: 0.75rem 0;
+  color: #8a7aa8;
+  font-weight: 600;
+  text-transform: uppercase;
+  font-size: 0.8rem;
+}
+
+.account-actions {
+  display: flex;
+  gap: 1rem;
+  margin-top: 1rem;
+}
+
+.btn-logout {
+  padding: 0.5rem 1rem;
+  background: transparent;
+  border: none;
+  color: #000;
+  text-decoration: underline;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 0.9rem;
+}
+
 .btn-answer {
   background: #fff;
   color: var(--color-text);
