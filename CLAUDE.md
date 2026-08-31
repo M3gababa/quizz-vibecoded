@@ -10,6 +10,8 @@ There is **no access control anywhere**, including `/admin` — anyone with the 
 
 Players can optionally sign in with Auth0 (`@auth0/auth0-vue`, configured in `src/main.js`) as a convenience to skip typing a name — their Auth0 profile name is used to join automatically. This is identity-only, not access control: authenticated and guest players are inserted into `players` identically, and `/admin` remains fully open. Requires `VITE_AUTH0_DOMAIN` / `VITE_AUTH0_CLIENT_ID` in `.env` (see `.env.example`); the Auth0 SPA application's callback/logout/web-origin URLs must include the dev, preview, and production origins. `VITE_AUTH0_AUDIENCE` is optional — set it to an Auth0 API identifier to get a JWT (rather than opaque) access token; unset, the app still works, it just has nothing to pass as an `audience`.
 
+Guest joins (the "type a name" path) also request an [Anonymous Session](https://auth0.com/docs/manage-users/sessions/anonymous-sessions) (`POST https://{VITE_AUTH0_DOMAIN}/anonymous/token`, see `createAnonymousSession` in `PlayerView.vue`), giving guests a `session_token`/`access_token` pair too — mirrored in the same token-debug panel as the Auth0-login path. This is an Auth0 **Beta** feature requiring tenant/application/API/client-grant configuration via the Management API (`sessions.anonymous`, `anonymous_sessions.active`, `allow_anonymous_access`, a client grant with `subject_type: "anonymous_user"`) — the fetch call fails silently (guest join still works) if that isn't set up. Requires `VITE_AUTH0_SCOPE` in `.env`.
+
 ## Commands
 
 ```bash

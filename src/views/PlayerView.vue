@@ -16,8 +16,65 @@ const questions = ref([])
 const autoJoining = ref(false)
 const loggingOut = ref(false)
 
+const ANONYMOUS_SESSION_KEY = 'quiz_anonymous_session'
+const anonymousSessionToken = ref('')
+const anonymousAccessToken = ref('')
+
+function getStoredAnonymousSession() {
+  try {
+    const raw = localStorage.getItem(ANONYMOUS_SESSION_KEY)
+    return raw ? JSON.parse(raw) : null
+  } catch {
+    return null
+  }
+}
+
+function clearStoredAnonymousSession() {
+  localStorage.removeItem(ANONYMOUS_SESSION_KEY)
+  anonymousSessionToken.value = ''
+  anonymousAccessToken.value = ''
+}
+
+// Beta feature — requires Anonymous Sessions enabled on the tenant, the SPA
+// application, and the API (resource server), plus a client grant with
+// subject_type "anonymous_user". See:
+// https://auth0.com/docs/manage-users/sessions/anonymous-sessions
+async function createAnonymousSession(playerName) {
+  try {
+    const res = await fetch(`https://${import.meta.env.VITE_AUTH0_DOMAIN}/anonymous/token`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        client_id: import.meta.env.VITE_AUTH0_CLIENT_ID,
+        audience: import.meta.env.VITE_AUTH0_AUDIENCE,
+        scope: import.meta.env.VITE_AUTH0_SCOPE,
+        metadata: { name: playerName },
+      }),
+    })
+    if (!res.ok) throw new Error(`anonymous session request failed (${res.status})`)
+    const data = await res.json()
+    anonymousSessionToken.value = data.session_token
+    anonymousAccessToken.value = data.access_token
+    localStorage.setItem(
+      ANONYMOUS_SESSION_KEY,
+      JSON.stringify({ session_token: data.session_token, access_token: data.access_token }),
+    )
+  } catch (e) {
+    // Best-effort only — a guest can still play without an anonymous session.
+    console.warn('Could not create an anonymous session:', e.message)
+  }
+}
+
 onMounted(async () => {
   questions.value = await loadQuestions()
+
+  if (storedId.value && !isAuthenticated.value) {
+    const stored = getStoredAnonymousSession()
+    if (stored) {
+      anonymousSessionToken.value = stored.session_token
+      anonymousAccessToken.value = stored.access_token
+    }
+  }
 })
 
 const player = computed(() => players.value.find((p) => p.id === storedId.value) ?? null)
@@ -37,11 +94,34 @@ watchEffect(async () => {
   }
 })
 
+async function endAnonymousSession() {
+  try {
+    await fetch(`https://${import.meta.env.VITE_AUTH0_DOMAIN}/anonymous/logout`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({ client_id: import.meta.env.VITE_AUTH0_CLIENT_ID }),
+    })
+  } catch (e) {
+    console.warn('Could not end anonymous session:', e.message)
+  }
+}
+
 async function handleLogout() {
   loggingOut.value = true
   clearStoredPlayer()
   storedId.value = null
-  await logout({ logoutParams: { returnTo: window.location.origin } })
+
+  if (isAuthenticated.value) {
+    clearStoredAnonymousSession()
+    await logout({ logoutParams: { returnTo: window.location.origin } })
+    return
+  }
+
+  if (anonymousSessionToken.value) {
+    await endAnonymousSession()
+  }
+  clearStoredAnonymousSession()
 }
 
 const debugOpen = ref(false)
@@ -49,11 +129,16 @@ const idTokenRaw = ref('')
 const accessTokenRaw = ref('')
 
 async function openDebugPanel() {
-  idTokenRaw.value = idTokenClaims.value?.__raw ?? ''
-  try {
-    accessTokenRaw.value = await getAccessTokenSilently()
-  } catch (e) {
-    accessTokenRaw.value = `error: ${e.message}`
+  if (isAuthenticated.value) {
+    idTokenRaw.value = idTokenClaims.value?.__raw ?? ''
+    try {
+      accessTokenRaw.value = await getAccessTokenSilently()
+    } catch (e) {
+      accessTokenRaw.value = `error: ${e.message}`
+    }
+  } else {
+    idTokenRaw.value = anonymousSessionToken.value
+    accessTokenRaw.value = anonymousAccessToken.value
   }
   debugOpen.value = true
 }
@@ -74,12 +159,15 @@ const sortedPlayers = computed(() => [...players.value].sort((a, b) => b.score -
 async function handleJoin() {
   joinError.value = ''
   if (!name.value.trim()) return
+  const trimmedName = name.value.trim()
   try {
-    const p = await join(name.value.trim())
+    const p = await join(trimmedName)
     storedId.value = p.id
   } catch (e) {
     joinError.value = e.message
+    return
   }
+  await createAnonymousSession(trimmedName)
 }
 
 async function handleAnswer(answerIndex) {
@@ -170,9 +258,11 @@ function answerClass(i) {
       </ol>
     </div>
 
-    <div v-if="player && isAuthenticated" class="account-actions">
+    <div v-if="player && (isAuthenticated || anonymousAccessToken)" class="account-actions">
       <button class="btn-logout" @click="openDebugPanel">Debug</button>
-      <button class="btn-logout" @click="handleLogout">Logout</button>
+      <button class="btn-logout" @click="handleLogout">
+        {{ isAuthenticated ? 'Logout' : 'Leave game' }}
+      </button>
     </div>
 
     <div v-if="debugOpen" class="debug-overlay" @click.self="debugOpen = false">
@@ -182,7 +272,7 @@ function answerClass(i) {
           <button class="btn-close" @click="debugOpen = false">✕</button>
         </div>
 
-        <TokenDebugBlock label="ID Token" :token="idTokenRaw" />
+        <TokenDebugBlock :label="isAuthenticated ? 'ID Token' : 'Session Token'" :token="idTokenRaw" />
         <TokenDebugBlock label="Access Token" :token="accessTokenRaw" />
       </aside>
     </div>
