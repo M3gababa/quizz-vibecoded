@@ -14,6 +14,7 @@ const joinError = ref('')
 const storedId = ref(getStoredPlayer()?.id ?? null)
 const questions = ref([])
 const autoJoining = ref(false)
+const loggingOut = ref(false)
 
 onMounted(async () => {
   questions.value = await loadQuestions()
@@ -22,7 +23,8 @@ onMounted(async () => {
 const player = computed(() => players.value.find((p) => p.id === storedId.value) ?? null)
 
 watchEffect(async () => {
-  if (isLoading.value || !isAuthenticated.value || storedId.value || autoJoining.value) return
+  if (isLoading.value || !isAuthenticated.value || storedId.value || autoJoining.value || loggingOut.value)
+    return
   if (gameState.status === 'finished') return
   autoJoining.value = true
   try {
@@ -36,6 +38,7 @@ watchEffect(async () => {
 })
 
 async function handleLogout() {
+  loggingOut.value = true
   clearStoredPlayer()
   storedId.value = null
   await logout({ logoutParams: { returnTo: window.location.origin } })
