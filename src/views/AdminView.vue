@@ -3,7 +3,7 @@ import { ref, computed, onMounted, watch } from 'vue'
 import { useGame } from '../composables/useGame.js'
 import { loadQuestions } from '../questions.js'
 
-const { gameState, players, startGame, nextQuestion, resetGame } = useGame()
+const { gameState, players, startGame, nextQuestion, resetGame, removePlayer } = useGame()
 
 const questions = ref([])
 const showAnswer = ref(false)
@@ -32,6 +32,12 @@ const isLastQuestion = computed(() => gameState.current_index >= questions.value
 async function handleReset() {
   if (confirm('Reset the game? This removes all players and scores.')) {
     await resetGame()
+  }
+}
+
+async function handleRemovePlayer(player) {
+  if (confirm(`Remove ${player.name} from the game?`)) {
+    await removePlayer(player.id)
   }
 }
 </script>
@@ -90,12 +96,16 @@ async function handleReset() {
           <tr>
             <th>Name</th>
             <th>Score</th>
+            <th></th>
           </tr>
         </thead>
         <tbody>
           <tr v-for="p in sortedPlayers" :key="p.id">
             <td>{{ p.name }}</td>
             <td>{{ p.score }}</td>
+            <td class="remove-cell">
+              <button class="btn-remove" @click="handleRemovePlayer(p)">Remove</button>
+            </td>
           </tr>
         </tbody>
       </table>
@@ -158,5 +168,25 @@ td {
   text-align: left;
   border-bottom: 1px solid #e6dcf5;
   padding: 0.5rem 0.25rem;
+}
+
+.remove-cell {
+  text-align: right;
+}
+
+.btn-remove {
+  background: transparent;
+  border: 1px solid var(--color-danger);
+  color: var(--color-danger);
+  border-radius: 8px;
+  padding: 0.25rem 0.6rem;
+  font-size: 0.8rem;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.btn-remove:hover {
+  background: var(--color-danger);
+  color: #fff;
 }
 </style>

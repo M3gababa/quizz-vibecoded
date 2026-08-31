@@ -5,7 +5,7 @@ import { useGame } from '../composables/useGame.js'
 import { loadQuestions } from '../questions.js'
 import TokenDebugBlock from '../components/TokenDebugBlock.vue'
 
-const { gameState, players, join, submitAnswer, getStoredPlayer, clearStoredPlayer } = useGame()
+const { gameState, players, join, leaveGame, submitAnswer, getStoredPlayer } = useGame()
 const { loginWithRedirect, logout, isAuthenticated, isLoading, user, idTokenClaims, getAccessTokenSilently } =
   useAuth0()
 
@@ -109,7 +109,7 @@ async function endAnonymousSession() {
 
 async function handleLogout() {
   loggingOut.value = true
-  clearStoredPlayer()
+  await leaveGame(storedId.value)
   storedId.value = null
 
   if (isAuthenticated.value) {

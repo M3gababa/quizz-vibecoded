@@ -79,6 +79,15 @@ async function join(name) {
   return data
 }
 
+async function removePlayer(playerId) {
+  await supabase.from('players').delete().eq('id', playerId)
+}
+
+async function leaveGame(playerId) {
+  await removePlayer(playerId)
+  clearStoredPlayer()
+}
+
 async function submitAnswer(player, currentIndex, answerIndex, correctIndex) {
   const current = players.value.find((p) => p.id === player.id)
   if (!current || current.last_answered_index === currentIndex) return
@@ -146,6 +155,8 @@ export function useGame() {
     gameState,
     players,
     join,
+    leaveGame,
+    removePlayer,
     submitAnswer,
     startGame,
     nextQuestion,
