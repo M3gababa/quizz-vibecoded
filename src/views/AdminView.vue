@@ -1,16 +1,46 @@
 <script setup>
-import { ref, computed, onMounted, watch } from 'vue'
+import { ref, computed, onMounted, watch, watchEffect } from 'vue'
+import { useAuth0 } from '@auth0/auth0-vue'
 import { useGame } from '../composables/useGame.js'
 import { loadQuestions } from '../questions.js'
+import { decodeJwt } from '../utils/jwt.js'
+
+const ADMIN_PERMISSION = 'quizz:admin'
 
 const { gameState, players, startGame, nextQuestion, resetGame, removePlayer } = useGame()
+const { isAuthenticated, isLoading, loginWithRedirect, logout, getAccessTokenSilently } = useAuth0()
 
 const questions = ref([])
 const showAnswer = ref(false)
+const checkingPermission = ref(true)
+const isAdmin = ref(false)
 
 onMounted(async () => {
   questions.value = await loadQuestions()
 })
+
+watchEffect(async () => {
+  if (isLoading.value) return
+  if (!isAuthenticated.value) {
+    isAdmin.value = false
+    checkingPermission.value = false
+    return
+  }
+  checkingPermission.value = true
+  try {
+    const accessToken = await getAccessTokenSilently()
+    const claims = decodeJwt(accessToken)
+    isAdmin.value = Array.isArray(claims?.permissions) && claims.permissions.includes(ADMIN_PERMISSION)
+  } catch {
+    isAdmin.value = false
+  } finally {
+    checkingPermission.value = false
+  }
+})
+
+async function handleAdminLogout() {
+  await logout({ logoutParams: { returnTo: window.location.origin } })
+}
 
 watch(() => gameState.current_index, () => {
   showAnswer.value = false
@@ -47,7 +77,21 @@ async function handleRemovePlayer(player) {
     <img src="/images/logo.png" alt="Quizz logo" class="logo" />
     <h1 class="app-title">Quizz Admin</h1>
 
-    <div class="card admin-card">
+    <div v-if="isLoading || checkingPermission" class="card admin-card">
+      <p>Checking access...</p>
+    </div>
+
+    <div v-else-if="!isAuthenticated" class="card admin-card">
+      <p>You must log in to access the admin panel.</p>
+      <button class="btn btn-primary" @click="loginWithRedirect()">Login</button>
+    </div>
+
+    <div v-else-if="!isAdmin" class="card admin-card">
+      <p>Your account doesn't have admin access.</p>
+      <button class="btn btn-secondary" @click="handleAdminLogout">Logout</button>
+    </div>
+
+    <div v-else class="card admin-card">
       <p>
         Status: <strong>{{ gameState.status }}</strong>
       </p>

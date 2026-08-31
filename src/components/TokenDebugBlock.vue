@@ -1,5 +1,6 @@
 <script setup>
 import { ref, computed } from 'vue'
+import { decodeBase64Url } from '../utils/jwt.js'
 
 const props = defineProps({
   label: { type: String, required: true },
@@ -19,11 +20,8 @@ const parts = computed(() => {
 const isOpaque = computed(() => parts.value === null)
 
 function decodeSegment(segment) {
-  try {
-    return JSON.stringify(JSON.parse(atob(segment.replace(/-/g, '+').replace(/_/g, '/'))), null, 2)
-  } catch {
-    return null
-  }
+  const decoded = decodeBase64Url(segment)
+  return decoded ? JSON.stringify(decoded, null, 2) : null
 }
 
 const header = computed(() => (parts.value ? decodeSegment(parts.value[0]) : null))
