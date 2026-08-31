@@ -112,8 +112,8 @@ function answerClass(i) {
 
 <template>
   <div class="app-shell">
-    <img src="/images/logo.png" alt="Quiz logo" class="logo" />
-    <h1 class="app-title">Quiz Time!</h1>
+    <img src="/images/logo.png" alt="Quizz logo" class="logo" />
+    <h1 class="app-title">Quizz Time!</h1>
 
     <!-- Not joined yet -->
     <div v-if="!player" class="card">

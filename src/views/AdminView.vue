@@ -38,8 +38,8 @@ async function handleReset() {
 
 <template>
   <div class="app-shell">
-    <img src="/images/logo.png" alt="Quiz logo" class="logo" />
-    <h1 class="app-title">Quiz Admin</h1>
+    <img src="/images/logo.png" alt="Quizz logo" class="logo" />
+    <h1 class="app-title">Quizz Admin</h1>
 
     <div class="card admin-card">
       <p>

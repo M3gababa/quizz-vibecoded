@@ -1,4 +1,4 @@
-# Quiz
+# Quizz
 
 Test app vibecoded for quizz.
 
