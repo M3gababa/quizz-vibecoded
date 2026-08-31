@@ -5,7 +5,8 @@ import { useGame } from '../composables/useGame.js'
 import { loadQuestions } from '../questions.js'
 import TokenDebugBlock from '../components/TokenDebugBlock.vue'
 
-const { gameState, players, join, leaveGame, submitAnswer, getStoredPlayer } = useGame()
+const { gameState, players, ready, join, leaveGame, submitAnswer, getStoredPlayer, clearStoredPlayer } =
+  useGame()
 const { loginWithRedirect, logout, isAuthenticated, isLoading, user, idTokenClaims, getAccessTokenSilently } =
   useAuth0()
 
@@ -15,6 +16,7 @@ const storedId = ref(getStoredPlayer()?.id ?? null)
 const questions = ref([])
 const autoJoining = ref(false)
 const loggingOut = ref(false)
+const awaitingConfirmation = ref(false)
 
 const ANONYMOUS_SESSION_KEY = 'quiz_anonymous_session'
 const anonymousSessionToken = ref('')
@@ -86,12 +88,35 @@ watchEffect(async () => {
   autoJoining.value = true
   try {
     const p = await join(user.value.name)
+    awaitingConfirmation.value = true
     storedId.value = p.id
   } catch (e) {
     joinError.value = e.message
   } finally {
     autoJoining.value = false
   }
+})
+
+function forgetLocalPlayer() {
+  storedId.value = null
+  awaitingConfirmation.value = false
+  clearStoredPlayer()
+  clearStoredAnonymousSession()
+}
+
+// Once our own join is echoed back via realtime, stop treating "not found
+// yet" as a signal that the player was removed.
+watchEffect(() => {
+  if (player.value) awaitingConfirmation.value = false
+})
+
+// If a previously-confirmed player disappears from the shared list (removed
+// by the admin, or the game was reset while we were away), the stored id is
+// now stale — forget it locally so the join screen shows again instead of
+// getting stuck on "Signing you in...".
+watchEffect(() => {
+  if (!ready.value || !storedId.value || player.value || awaitingConfirmation.value) return
+  forgetLocalPlayer()
 })
 
 async function endAnonymousSession() {
@@ -162,6 +187,7 @@ async function handleJoin() {
   const trimmedName = name.value.trim()
   try {
     const p = await join(trimmedName)
+    awaitingConfirmation.value = true
     storedId.value = p.id
   } catch (e) {
     joinError.value = e.message

@@ -6,6 +6,7 @@ const STORAGE_KEY = 'quiz_player'
 
 const gameState = reactive({ status: 'lobby', current_index: -1, question_order: null })
 const players = ref([])
+const ready = ref(false)
 
 let initialized = false
 
@@ -51,6 +52,8 @@ async function init() {
       },
     )
     .subscribe()
+
+  ready.value = true
 }
 
 function getStoredPlayer() {
@@ -154,6 +157,7 @@ export function useGame() {
   return {
     gameState,
     players,
+    ready,
     join,
     leaveGame,
     removePlayer,
