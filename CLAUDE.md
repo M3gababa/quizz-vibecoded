@@ -8,7 +8,7 @@ No-backend multiplayer quiz app. Vue 3 SPA, shared game state lives entirely in 
 
 There is **no access control anywhere**, including `/admin` — anyone with the link can control the game. Row Level Security is disabled on both tables so the anon key can read/write freely (see `supabase/schema.sql`).
 
-Players can optionally sign in with Auth0 (`@auth0/auth0-vue`, configured in `src/main.js`) as a convenience to skip typing a name — their Auth0 profile name is used to join automatically. This is identity-only, not access control: authenticated and guest players are inserted into `players` identically, and `/admin` remains fully open. Requires `VITE_AUTH0_DOMAIN` / `VITE_AUTH0_CLIENT_ID` in `.env` (see `.env.example`); the Auth0 SPA application's callback/logout/web-origin URLs must include the dev, preview, and production origins.
+Players can optionally sign in with Auth0 (`@auth0/auth0-vue`, configured in `src/main.js`) as a convenience to skip typing a name — their Auth0 profile name is used to join automatically. This is identity-only, not access control: authenticated and guest players are inserted into `players` identically, and `/admin` remains fully open. Requires `VITE_AUTH0_DOMAIN` / `VITE_AUTH0_CLIENT_ID` in `.env` (see `.env.example`); the Auth0 SPA application's callback/logout/web-origin URLs must include the dev, preview, and production origins. `VITE_AUTH0_AUDIENCE` is optional — set it to an Auth0 API identifier to get a JWT (rather than opaque) access token; unset, the app still works, it just has nothing to pass as an `audience`.
 
 ## Commands
 
