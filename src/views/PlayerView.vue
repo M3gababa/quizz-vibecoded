@@ -3,6 +3,7 @@ import { ref, computed, onMounted, watchEffect } from 'vue'
 import { useAuth0 } from '@auth0/auth0-vue'
 import { useGame } from '../composables/useGame.js'
 import { loadQuestions } from '../questions.js'
+import TokenDebugBlock from '../components/TokenDebugBlock.vue'
 
 const { gameState, players, join, submitAnswer, getStoredPlayer, clearStoredPlayer } = useGame()
 const { loginWithRedirect, logout, isAuthenticated, isLoading, user, idTokenClaims, getAccessTokenSilently } =
@@ -40,32 +41,18 @@ async function handleLogout() {
   await logout({ logoutParams: { returnTo: window.location.origin } })
 }
 
-function decodeJwt(token) {
-  try {
-    return JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')))
-  } catch {
-    return null
-  }
-}
+const debugOpen = ref(false)
+const idTokenRaw = ref('')
+const accessTokenRaw = ref('')
 
-async function handleDebug() {
-  let accessToken = null
+async function openDebugPanel() {
+  idTokenRaw.value = idTokenClaims.value?.__raw ?? ''
   try {
-    accessToken = await getAccessTokenSilently()
+    accessTokenRaw.value = await getAccessTokenSilently()
   } catch (e) {
-    accessToken = `error: ${e.message}`
+    accessTokenRaw.value = `error: ${e.message}`
   }
-
-  alert(
-    JSON.stringify(
-      {
-        idToken: idTokenClaims.value,
-        accessToken: decodeJwt(accessToken) ?? accessToken,
-      },
-      null,
-      2,
-    ),
-  )
+  debugOpen.value = true
 }
 
 const currentQuestion = computed(() => {
@@ -181,8 +168,20 @@ function answerClass(i) {
     </div>
 
     <div v-if="player && isAuthenticated" class="account-actions">
-      <button class="btn-logout" @click="handleDebug">Debug</button>
+      <button class="btn-logout" @click="openDebugPanel">Debug</button>
       <button class="btn-logout" @click="handleLogout">Logout</button>
+    </div>
+
+    <div v-if="debugOpen" class="debug-overlay" @click.self="debugOpen = false">
+      <aside class="debug-panel">
+        <div class="debug-panel-header">
+          <h3>Token debug</h3>
+          <button class="btn-close" @click="debugOpen = false">✕</button>
+        </div>
+
+        <TokenDebugBlock label="ID Token" :token="idTokenRaw" />
+        <TokenDebugBlock label="Access Token" :token="accessTokenRaw" />
+      </aside>
     </div>
   </div>
 </template>
