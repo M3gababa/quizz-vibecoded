@@ -4,11 +4,13 @@ import { useAuth0 } from '@auth0/auth0-vue'
 import { useGame } from '../composables/useGame.js'
 import { loadQuestions } from '../questions.js'
 import { decodeJwt } from '../utils/jwt.js'
+import TokenDebugBlock from '../components/TokenDebugBlock.vue'
 
 const ADMIN_PERMISSION = 'quizz:admin'
 
 const { gameState, players, startGame, nextQuestion, resetGame, removePlayer } = useGame()
-const { isAuthenticated, isLoading, loginWithRedirect, logout, getAccessTokenSilently } = useAuth0()
+const { isAuthenticated, isLoading, loginWithRedirect, logout, getAccessTokenSilently, idTokenClaims } =
+  useAuth0()
 
 const questions = ref([])
 const showAnswer = ref(false)
@@ -40,6 +42,20 @@ watchEffect(async () => {
 
 async function handleAdminLogout() {
   await logout({ logoutParams: { returnTo: window.location.origin } })
+}
+
+const debugOpen = ref(false)
+const idTokenRaw = ref('')
+const accessTokenRaw = ref('')
+
+async function openDebugPanel() {
+  idTokenRaw.value = idTokenClaims.value?.__raw ?? ''
+  try {
+    accessTokenRaw.value = await getAccessTokenSilently()
+  } catch (e) {
+    accessTokenRaw.value = `error: ${e.message}`
+  }
+  debugOpen.value = true
 }
 
 watch(() => gameState.current_index, () => {
@@ -153,6 +169,23 @@ async function handleRemovePlayer(player) {
           </tr>
         </tbody>
       </table>
+    </div>
+
+    <div v-if="isAdmin" class="account-actions">
+      <button class="btn-logout" @click="openDebugPanel">Debug</button>
+      <button class="btn-logout" @click="handleAdminLogout">Logout</button>
+    </div>
+
+    <div v-if="debugOpen" class="debug-overlay" @click.self="debugOpen = false">
+      <aside class="debug-panel">
+        <div class="debug-panel-header">
+          <h3>Token debug</h3>
+          <button class="btn-close" @click="debugOpen = false">✕</button>
+        </div>
+
+        <TokenDebugBlock label="ID Token" :token="idTokenRaw" />
+        <TokenDebugBlock label="Access Token" :token="accessTokenRaw" />
+      </aside>
     </div>
   </div>
 </template>
