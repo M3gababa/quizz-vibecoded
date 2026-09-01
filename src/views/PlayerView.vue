@@ -46,6 +46,10 @@ async function createAnonymousSession(playerName) {
     const res = await fetch(`https://${import.meta.env.VITE_AUTH0_DOMAIN}/anonymous/token`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
+      // Needed so the browser keeps the anonymous session cookie Auth0 sets
+      // in the response — that cookie is what /authorize picks up later to
+      // transfer this session's data when the guest saves their profile.
+      credentials: 'include',
       body: JSON.stringify({
         client_id: import.meta.env.VITE_AUTH0_CLIENT_ID,
         audience: import.meta.env.VITE_AUTH0_AUDIENCE,
@@ -131,6 +135,23 @@ async function endAnonymousSession() {
     console.warn('Could not end anonymous session:', e.message)
   }
 }
+
+// Kick off Universal Login while the anonymous session cookie is still set —
+// Auth0 reads it on the /authorize request and (via a pre-user-registration /
+// post-login Action configured on the tenant) transfers the anonymous
+// session's metadata onto the new/existing account. See:
+// https://auth0.com/docs/manage-users/sessions/anonymous-sessions#transfer-anonymous-sessions-data-to-user%E2%80%99s-metadata
+function saveProfile() {
+  loginWithRedirect({ authorizationParams: { screen_hint: 'signup' } })
+}
+
+// Once the guest has authenticated (e.g. via "Save my profile"), the
+// anonymous session is redundant — Auth0 doesn't invalidate it on its own.
+watchEffect(async () => {
+  if (!isAuthenticated.value || !anonymousAccessToken.value) return
+  await endAnonymousSession()
+  clearStoredAnonymousSession()
+})
 
 async function handleLogout() {
   loggingOut.value = true
@@ -285,6 +306,9 @@ function answerClass(i) {
     </div>
 
     <div v-if="player && (isAuthenticated || anonymousAccessToken)" class="account-actions">
+      <button v-if="!isAuthenticated && anonymousAccessToken" class="btn-logout" @click="saveProfile">
+        Save my profile
+      </button>
       <button class="btn-logout" @click="openDebugPanel">Debug</button>
       <button class="btn-logout" @click="handleLogout">
         {{ isAuthenticated ? 'Logout' : 'Leave game' }}
